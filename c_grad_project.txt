@@ -1,0 +1,482 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#define EMAIL_SUFFIX "@gmail.com"
+#define SUFFIX_LENGTH 10 
+
+typedef struct Course {
+    char course_name[30];
+    struct Course* next;
+} Course;
+
+typedef struct Student {
+    char first_name[25]; 
+    char last_name[25];  
+    char phone[15];
+    char email[50]; 
+    struct Course* courses_head; 
+    struct Student* next;
+} Student;
+
+
+typedef struct Teacher {
+    char first_name[25]; 
+    char last_name[25];  
+    char phone[15];
+    char email[50]; 
+    float salary;
+    struct Course* courses_head; 
+    struct Teacher* next;
+} Teacher;
+
+// Global Head Pointers
+Student* student_head = NULL;
+Teacher* teacher_head = NULL;
+
+void clear_input_buffer() {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+
+int is_valid_phone(const char* phone)
+{
+    size_t len = strlen(phone);
+    if (len != 11)
+    {
+        printf("Please enter your number correctly");
+        return 0;
+    }
+    if (phone[0] != '0' || phone[1] != '1') 
+    {
+        printf("Please enter your number correctly");
+        return 0;
+    }
+    for (size_t i = 0; i < len; i++) {
+        if (!isdigit((unsigned char)phone[i])) {
+            printf("Please enter your number correctly");
+            return 0;
+        }
+    }
+    return 1; 
+}
+
+int is_valid_email_suffix(const char* email) {
+    size_t email_len = strlen(email);
+    if (email_len < SUFFIX_LENGTH) return 0;
+    const char* suffix_start = email + (email_len - SUFFIX_LENGTH);
+    if (strcmp(suffix_start, EMAIL_SUFFIX) == 0) return 1;
+    return 0;
+}
+
+void free_courses(Course* head) {
+    Course *current = head;
+    Course *next;
+    while (current != NULL) {
+        next = current->next;
+        free(current);
+        current = next;
+    }
+}
+
+
+Student* create_student_node(const char* f_name, const char* l_name, const char* phone, const char* email) {
+    Student* new_student = (Student*)malloc(sizeof(Student));
+    if (new_student == NULL) { perror("Error allocating memory for student"); exit(EXIT_FAILURE); }
+    strcpy(new_student->first_name, f_name);
+    strcpy(new_student->last_name, l_name);
+    strcpy(new_student->phone, phone);
+    strcpy(new_student->email, email);
+    new_student->courses_head = NULL;
+    new_student->next = NULL;
+    return new_student;
+}
+void add_course_to_student(Student* student, const char* name) {
+    Course* new_course = (Course*)malloc(sizeof(Course));
+    if (new_course == NULL) { perror("Error allocating memory for course"); return; }
+    strcpy(new_course->course_name, name);
+    new_course->next = student->courses_head;
+    student->courses_head = new_course;
+}
+
+Student* search_student_by_email(const char* email) {
+    Student* current = student_head;
+    while (current != NULL) {
+        if (strcmp(current->email, email) == 0) return current;
+        current = current->next;
+    }
+    return NULL;
+}
+
+void add_student_record() {
+    int num_courses, i;
+    char f_name[25], l_name[25], phone[15], email[50];
+    char course_name[30];
+    
+    printf("\n Add New Student \n");
+    
+    printf("Enter First Name: ");
+    fgets(f_name, 25, stdin); f_name[strcspn(f_name, "\n")] = 0;
+
+    printf("Enter Last Name: ");
+    fgets(l_name, 25, stdin); l_name[strcspn(l_name, "\n")] = 0;
+    
+    do {
+        printf("Email: ");
+        fgets(email, 50, stdin); email[strcspn(email, "\n")] = 0;
+
+        if (!is_valid_email_suffix(email)) {
+            printf("Please enter your mail correctly");            continue;
+        }
+        if (search_student_by_email(email) != NULL)
+        {
+            printf("Please enter your mail correctly");
+            return;
+        }
+        break;
+    } while (1);
+
+    do {
+        printf("Enter Phone Number: "); 
+        fgets(phone, 15, stdin); phone[strcspn(phone, "\n")] = 0;
+    } while (!is_valid_phone(phone));
+    
+    Student* new_student = create_student_node(f_name, l_name, phone, email);
+    printf("How many courses is the student ? ");
+    if (scanf("%d", &num_courses) != 1 || num_courses < 0) { num_courses = 0; }
+    clear_input_buffer();
+
+    for (i = 0; i < num_courses; i++) {
+        printf("  Course %d Name: ", i + 1);
+        fgets(course_name, 30, stdin); course_name[strcspn(course_name, "\n")] = 0;
+        add_course_to_student(new_student, course_name);
+    }
+
+    if (student_head == NULL) {
+        student_head = new_student;
+    } else {
+        Student* current = student_head;
+        while (current->next != NULL) {
+            current = current->next;
+        }
+        current->next = new_student;
+    }
+    printf("\nStudent added successfully.\n");
+}
+
+void display_students() {
+    Student* current = student_head;
+    if (student_head == NULL) {
+        printf("\nThe student list is empty.\n"); 
+    return; 
+        
+    }
+    
+    while (current != NULL) {
+        printf("Name: %s %s | Phone: %s | Email: %s\n", 
+               current->first_name, current->last_name, current->phone, current->email);
+        
+        Course* course_ptr = current->courses_head;
+        if (course_ptr == NULL) { printf("  -> Courses: none\n"); } 
+        else {
+            printf("  -> Courses:\n"); 
+            while (course_ptr != NULL) {
+                printf("     - %s\n", course_ptr->course_name);
+                course_ptr = course_ptr->next;
+            }
+        }
+        current = current->next;
+    }
+
+}
+
+void delete_student_by_email() {
+    char email[50];
+    printf("\n    Delete Student  \n");
+    printf("Enter Email of student to delete: ");
+    clear_input_buffer();
+    fgets(email, 50, stdin); email[strcspn(email, "\n")] = 0;
+
+    Student *current = student_head;
+    Student *prev = NULL;
+
+    if (current != NULL && strcmp(current->email, email) == 0)
+    {
+        student_head = current->next;
+        free_courses(current->courses_head); 
+        free(current);
+        printf("Student deleted successfully.\n");
+        return;
+    }
+
+    while (current != NULL && strcmp(current->email, email) != 0)
+    {
+        prev = current;
+        current = current->next;
+    }
+
+    if (current == NULL) {
+        printf("Student wi not found .\n");
+        return;
+    }
+
+    prev->next = current->next;
+    free_courses(current->courses_head); 
+    free(current);
+    printf("Student deleted successfully.\n");
+}
+
+Teacher* create_teacher_node(const char* f_name, const char* l_name, const char* phone, const char* email, float salary) {
+    Teacher* new_teacher = (Teacher*)malloc(sizeof(Teacher));
+    if (new_teacher == NULL) { 
+        perror("Error allocating memory for teacher"); exit(EXIT_FAILURE); 
+        
+    }
+    strcpy(new_teacher->first_name, f_name);
+    strcpy(new_teacher->last_name, l_name);
+    strcpy(new_teacher->phone, phone);
+    strcpy(new_teacher->email, email);
+    new_teacher->salary = salary;
+    new_teacher->courses_head = NULL;
+    new_teacher->next = NULL;
+    return new_teacher;
+}
+
+Teacher* search_teacher_by_email(const char* email) {
+    Teacher* current = teacher_head;
+    while (current != NULL) {
+        if (strcmp(current->email, email) == 0) return current;
+        current = current->next;
+    }
+    return NULL;
+}
+
+void add_course_to_teacher(Teacher* teacher, const char* name) {
+    Course* new_course = (Course*)malloc(sizeof(Course));
+    if (new_course == NULL) { perror("Error allocating memory for course"); return; }
+    strcpy(new_course->course_name, name);
+    new_course->next = teacher->courses_head;
+    teacher->courses_head = new_course;
+}
+
+void add_teacher_record() {
+    int num_courses, i;
+    char f_name[25], l_name[25], phone[15], email[50];
+    char course_name[30];
+    float salary;
+    
+    printf("\n- Add New Teacher \n");
+      printf("Enter First Name: ");
+    fgets(f_name, 25, stdin); f_name[strcspn(f_name, "\n")] = 0;
+
+    printf("Enter Last Name: ");
+    fgets(l_name, 25, stdin); l_name[strcspn(l_name, "\n")] = 0;
+     
+    do {
+        printf("Email : ");
+        fgets(email, 50, stdin); email[strcspn(email, "\n")] = 0;
+
+        if (!is_valid_email_suffix(email)) {
+           printf("Please enter your mail correctly");
+            continue;
+        }
+        if (search_teacher_by_email(email) != NULL) {
+            printf("Please enter your mail correctly");
+            return;
+        }
+        break;
+    } while (1);
+    do {
+        printf("Enter Phone Number: "); 
+        fgets(phone, 15, stdin);
+        phone[strcspn(phone, "\n")] = 0;
+    } while (!is_valid_phone(phone));
+
+    printf("Enter Monthly Salary: ");
+    if (scanf("%f", &salary) != 1 || salary < 0) { salary = 0; }
+    clear_input_buffer();
+    
+    Teacher* new_teacher = create_teacher_node(f_name, l_name, phone, email, salary);
+    printf("How many courses does the teacher teachs ? ");
+    if (scanf("%d", &num_courses) != 1 || num_courses < 0)
+    { 
+        num_courses = 0;
+    }
+    clear_input_buffer();
+
+    for (i = 0; i < num_courses; i++) {
+        printf("  Course %d Name: ", i + 1);
+        fgets(course_name, 30, stdin); course_name[strcspn(course_name, "\n")] = 0;
+        
+        add_course_to_teacher(new_teacher, course_name);
+    }
+
+
+    if (teacher_head == NULL) 
+    {
+        teacher_head = new_teacher;
+    }
+    else
+    {
+        Teacher* current = teacher_head;
+        while (current->next != NULL)
+        {
+            current = current->next;
+        }
+        current->next = new_teacher;
+    }
+    printf("\nTeacher added successfully\n");
+}
+
+void display_teachers() {
+    Teacher* current = teacher_head;
+    if (teacher_head == NULL) 
+    { 
+        printf("\n No Teachers .\n"); 
+    return; 
+        
+    }
+
+    
+  
+    
+    while (current != NULL) {
+        printf("Name: %s %s   Phone: %s   Email (: %s\n", 
+               current->first_name, current->last_name, current->phone, current->email);
+        printf("Salary: %f\n", current->salary);
+        
+        Course* course_ptr = current->courses_head;
+        if (course_ptr == NULL) { printf("  -> No courses \n"); } 
+        else {
+            printf("  -> Courses Taught:\n");
+            while (course_ptr != NULL) {
+                printf("     - %s\n", course_ptr->course_name);
+                course_ptr = course_ptr->next;
+            }
+        }
+        
+        current = current->next;
+    }
+}
+
+void cleanup() {
+    Student *s_current = student_head;
+    Student *s_next;
+    while (s_current != NULL) {
+        s_next = s_current->next;
+        free_courses(s_current->courses_head); 
+        free(s_current);
+        s_current = s_next;
+    }
+
+    Teacher *t_current = teacher_head;
+    Teacher *t_next;
+    while (t_current != NULL) {
+        t_next = t_current->next;
+        free_courses(t_current->courses_head); 
+        free(t_current);
+        t_current = t_next;
+    }
+    printf("All allocated memory free.\n");
+}
+
+void student_menu() {
+    int choice;
+    
+    printf("\n STUDENT MANAGEMENT \n");
+    printf("1. Add New Student \n");
+    printf("2. Display All Students \n"); 
+    printf("3. Delete Student \n");
+    printf("4. Back to Main Menu\n");
+    printf("Enter choice: ");
+    
+    if (scanf("%d", &choice) != 1) 
+        { 
+        clear_input_buffer();
+        return;
+        }
+    
+    switch (choice) {
+        case 1: 
+        clear_input_buffer();
+        add_student_record();
+        break;
+        case 2:
+        clear_input_buffer(); 
+        display_students();
+        break;
+        case 3: 
+        clear_input_buffer(); 
+        delete_student_by_email();
+        break;
+        case 4:
+        return;
+        default: printf("\nYou can only choose from 1 to 3. Please try again.\n");
+    }
+}
+
+void teacher_menu() {
+    
+    
+    int choice;
+    printf("\n TEACHER MANAGEMENT \n");
+    printf("1. Add new teacher \n");
+    printf("2. Display all teachers \n");
+    printf("3. Back to main menu\n");
+    printf("Enter choice: ");
+    
+    if (scanf("%d", &choice) != 1)
+    { clear_input_buffer(); 
+    return;
+    }
+    
+    switch (choice) {
+        case 1: clear_input_buffer();
+        add_teacher_record();
+        break;
+        case 2: clear_input_buffer(); 
+        display_teachers();
+        break;
+        case 3:
+        return;
+        default: printf("\nYou can only choose from 1 to 3. Please try again.\n");
+    }
+}
+
+int main() {
+    
+    
+    int choice;
+
+    
+    while (1) {
+        printf("\n\nSCHOOL MANAGEMENT SYSTEM \n");
+        printf("1. Student management\n");
+        printf("2. Teacher management\n");
+        printf("3. Exit System\n");
+        printf("Enter your choice: ");
+        
+        if (scanf("%d", &choice) != 1) { 
+            printf("\nYou can only choose from 1 to 3. Please try again.\n");
+            clear_input_buffer();
+            continue;
+        }
+        clear_input_buffer();
+        
+        switch (choice) {
+            case 1: student_menu();
+            break;
+            case 2: teacher_menu();
+            break;
+            case 3:
+                cleanup();
+                printf("Exiting the System\n");
+                return 0;
+            default:
+                printf("\nYou can only choose from 1 to 3. Please try again.\n");
+        }
+    }
+}
